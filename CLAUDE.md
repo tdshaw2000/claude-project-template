@@ -61,6 +61,12 @@ not reviewed. It checks the branch you are on, so mark ready and merge from the 
 branch. It does not check CI; step 6 does. It guards against mistakes, not against an agent
 that edits its state.
 
+The hook fails closed on text, so a command that only *mentions* a gated endpoint or command is
+blocked too: a `git commit -m` or heredoc quoting `pulls/<n>/merge`, `/auto_merge` or
+`gh pr merge`, or a `grep ready_for_review` before the branch is reviewed. Put such text in a
+file with the Write tool and use `git commit -F <file>` or `-F body=@<file>`. Write shas out
+literally in merge commands, never as `$(git rev-parse HEAD)`.
+
 Verdicts live in .git/claude-review/, one file per branch, and are never committed. Rounds are
 counted per commit reviewed. To start a branch's count again (only when the owner says so):
 `rm .git/claude-review/<branch>.json`, with any / in the branch name written as __.

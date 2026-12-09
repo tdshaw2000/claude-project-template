@@ -199,6 +199,10 @@ class RestMergeBlocked(GateTest):
     def test_wrong_sha(self):
         self.assertBlocked(self.merge("-f merge_method=merge", "-f sha=" + "a" * 40), "Pin the merge")
 
+    def test_substituted_sha(self):
+        result = self.merge("-f merge_method=merge", "-f sha=$(git rev-parse HEAD)")
+        self.assertBlocked(result, "literally")
+
     def test_short_sha(self):
         self.assertBlocked(
             self.merge("-f merge_method=merge", f"-f sha={self.repo.head[:7]}"), "Pin the merge"

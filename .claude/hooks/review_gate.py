@@ -296,8 +296,9 @@ def to(calls, path):
 
 def mentions(command, calls, pattern):
     """How many times the command names an endpoint: the raw text and the parsed gh api
-    endpoints are both counted, and the larger wins, so neither quote-splitting
-    (pulls/7/merg''e) nor hiding it from the parser (bash -c) makes it vanish."""
+    endpoints are both counted, and the larger wins, so quote-splitting (pulls/7/merg''e)
+    alone or hiding it from the parser (bash -c) alone doesn't make it vanish. Both at once
+    (a quote-split path inside bash -c) does: the gate guards against mistakes, not evasion."""
     parsed = sum(len(pattern.findall(call["endpoint"])) for call in calls)
     return max(len(pattern.findall(command)), parsed)
 
@@ -471,7 +472,8 @@ def check_merge(cwd, merges):
             block(
                 f"Pin the merge to the reviewed commit, HEAD {head}: -f sha=<HEAD> with gh api, "
                 "--match-head-commit <HEAD> with gh pr merge, or expectedHeadSha in the MCP "
-                "tool. " + LOOP
+                "tool. Write the full sha out literally, not as $(git rev-parse HEAD) or a "
+                "shell variable: the gate reads the command before the shell runs it. " + LOOP
             )
 
 
