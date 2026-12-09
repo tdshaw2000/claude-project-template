@@ -1,6 +1,6 @@
 """Tests for review_gate.py. Run with:
 
-    python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
+    python3 -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 
 Each test builds a throwaway git repo with a bare "origin", a feature branch with a pushed
 commit, and pipes a hook event to `python3 review_gate.py <mode>`.
@@ -468,6 +468,44 @@ class Dispatch(GateTest):
             "Agent", {"subagent_type": "reviewer", "description": "Review the PR", "prompt": "x"}
         )
         self.assertAllowed(result)
+
+
+class QuoteSplitEndpoints(GateTest):
+    """An endpoint split by quotes (merg''e) reads differently in the raw text and as a word."""
+
+    def test_blocked(self):
+        self.repo.review()
+        self.assertBlocked(
+            self.repo.bash("gh api -X PUT repos/o/r/pulls/7/merg''e -f merge_method=squash"),
+            "merge commit",
+        )
+        self.assertBlocked(
+            self.repo.bash("gh api -X PUT repos/o/r/pulls/7/merg''e --input b.json"),
+            "can't check this merge",
+        )
+        self.assertBlocked(
+            self.repo.bash("gh api -X PUT repos/o/r/pulls/7/ccr/auto_mer''ge"), "auto-merge"
+        )
+        self.assertBlocked(
+            self.repo.bash("gh api repos/o/r/pu''lls -f title=T"), "as a draft"
+        )
+
+    def test_ready_blocked(self):
+        result = self.repo.bash("gh api -X POST repos/o/r/pulls/7/ccr/ready_for_revi''ew")
+        self.assertBlocked(result, "hasn't been reviewed")
+
+
+class TemplateRepo(unittest.TestCase):
+    """Running these tests writes bytecode next to them; it must never dirty the tree, or the
+    gate's clean-tree check blocks ready and merge."""
+
+    def test_bytecode_ignored_and_untracked(self):
+        root = HOOK.parent.parent.parent
+        run = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+        tracked = run("ls-files", "*.pyc", "**/__pycache__/**").stdout.split()
+        self.assertEqual(tracked, [])
+        ignored = run("check-ignore", "-q", ".claude/hooks/__pycache__/x.cpython-312.pyc")
+        self.assertEqual(ignored.returncode, 0, "__pycache__/ is not ignored")
 
 
 class Record(GateTest):

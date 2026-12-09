@@ -22,7 +22,7 @@ passing review. Merges are allowed only as merge commits pinned to that reviewed
 through `gh api .../pulls/<n>/merge` (one plain command), `gh pr merge --merge
 --match-head-commit`, or the MCP merge tool. Auto-merge, --admin merges and every other merge
 route (GraphQL, curl, `gh api` calls the hook can't read) are blocked. It does not stop direct
-pushes to main. Its tests: `python3 -m unittest discover -s .claude/hooks -p 'test_*.py'`.
+pushes to main. Its tests: `python3 -B -m unittest discover -s .claude/hooks -p 'test_*.py'`.
 
 **OpenSpec PRs.** PRs that only change OpenSpec documents (explorations, proposals, designs,
 specs, tasks) are never reviewed by the reviewer and never marked ready or merged by an agent.

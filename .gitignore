@@ -1,0 +1,4 @@
+# Bytecode from running the hook or its tests. If it were committed, a test run would dirty
+# the tree and the review gate's clean-tree check would block ready and merge.
+__pycache__/
+*.pyc

@@ -294,11 +294,21 @@ def to(calls, path):
     return [call for call in calls if path.fullmatch(call["endpoint"])]
 
 
+def mentions(command, calls, pattern):
+    """How many times the command names an endpoint: the raw text and the parsed gh api
+    endpoints are both counted, and the larger wins, so neither quote-splitting
+    (pulls/7/merg''e) nor hiding it from the parser (bash -c) makes it vanish."""
+    parsed = sum(len(pattern.findall(call["endpoint"])) for call in calls)
+    return max(len(pattern.findall(command)), parsed)
+
+
 # --- gate ---
 
 
 def marks_ready(command, calls):
     if GRAPHQL_READY in command or REST_READY in command or DRAFT_FALSE.search(command):
+        return True
+    if any(REST_READY in c["endpoint"] for c in calls):
         return True
     # A PATCH of the pull request whose body the gate can't read could set draft: false.
     if any(c["method"] == "PATCH" and (c["input"] or not c["readable"]) for c in to(calls, PR_PATH)):
@@ -331,11 +341,11 @@ def creates_without_draft(command):
 def rest_creates_without_draft(command, calls):
     """True if a gh api POST to repos/<o>/<r>/pulls lacks draft=true. A mention of that
     endpoint the gate can't read as a gh api call (bash -c, curl) also counts."""
-    mentions = len(REST_CREATE.findall(command))
-    if not mentions:
+    named = mentions(command, calls, REST_CREATE)
+    if not named:
         return False
     targets = to(calls, REST_CREATE_PATH)
-    if len(targets) != mentions:
+    if len(targets) != named:
         return True
     return any(
         c["input"] or not c["readable"] or ("draft", "true") not in c["fields"]
@@ -351,7 +361,7 @@ def disables_auto_merge_only(command, calls):
     deletes = [
         c for c in to(calls, REST_AUTO_MERGE_PATH) if c["method"] == "DELETE" and c["readable"]
     ]
-    return len(deletes) == len(REST_AUTO_MERGE.findall(command))
+    return len(deletes) == mentions(command, calls, REST_AUTO_MERGE)
 
 
 def gh_merges(command):
@@ -391,11 +401,11 @@ def rest_merges(command, calls):
     than one merge, --input, a duplicated field, another method, or a mention that isn't a
     plain gh api call (bash -c, eval, curl, a shell variable in the path). A plain GET, which
     only asks whether the PR is merged, is not a merge."""
-    mentions = len(REST_MERGE.findall(command))
-    if not mentions:
+    named = mentions(command, calls, REST_MERGE)
+    if not named:
         return []
     targets = to(calls, REST_MERGE_PATH)
-    if len(targets) != mentions:
+    if len(targets) != named:
         return None
     writes = [c for c in targets if c["method"] != "GET" or not c["readable"]]
     if len(writes) > 1:
@@ -427,9 +437,9 @@ def wants(event):
     if tool == "Bash":
         command = str(args.get("command") or "").replace("\\\n", " ")  # join continuations
         calls = gh_api_calls(command)
-        if (GRAPHQL_AUTO_MERGE in command or REST_AUTO_MERGE.search(command)) and not (
-            disables_auto_merge_only(command, calls)
-        ):
+        if (
+            GRAPHQL_AUTO_MERGE in command or mentions(command, calls, REST_AUTO_MERGE)
+        ) and not disables_auto_merge_only(command, calls):
             return "auto-merge", None
         if API_MERGE.search(command):
             return "api-merge", None
