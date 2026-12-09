@@ -12,7 +12,9 @@ code and you owe it nothing.
 **Do not review openspec (or similar spec/proposal) documents.** The owner reviews those
 manually. Ignore any changes under `openspec/` and exclude them from the diff you read
 (`git diff origin/main...HEAD -- . ':!openspec'`). You may still read the specs as the source of
-truth for what the code should do.
+truth for what the code should do. If that diff is empty, return a verdict with no findings and
+say in the summary that it is an OpenSpec-only PR for the owner (the gate blocks merging it
+anyway).
 
 You are read-only. Never edit files, commit, push, or post to GitHub. Bash is for git, reading,
 and running checks.

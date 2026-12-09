@@ -326,6 +326,7 @@ class Ready(GateTest):
         "gh api -X POST repos/o/r/pulls/7/ccr/ready_for_review",
         "gh api -X POST repos/o/r/pulls/7/ready_for_review",
         "gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+        "gh api -X PATCH repos/o/r/pulls/7 --input body.json",
         "gh pr ready 7",
     )
 
@@ -353,6 +354,8 @@ class Create(GateTest):
         base = "gh api repos/o/r/pulls -f title=T -f head=b -f base=main"
         self.assertBlocked(self.repo.bash(base), "as a draft")
         self.assertBlocked(self.repo.bash("gh api -X POST /repos/o/r/pulls -f title=T"), "as a draft")
+        self.assertBlocked(self.repo.bash("gh api repos/o/r/pulls/ -f title=T"), "as a draft")
+        self.assertBlocked(self.repo.bash("gh api 'repos/o/r/pulls' -f title=T"), "as a draft")
         self.assertBlocked(self.repo.bash(base + " -F draft=false"), "as a draft")
         self.assertBlocked(self.repo.bash("gh api repos/o/r/pulls --input pr.json"), "as a draft")
         self.assertBlocked(self.repo.bash(f"bash -c '{base} -F draft=true'"), "as a draft")

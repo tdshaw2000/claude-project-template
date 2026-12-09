@@ -15,14 +15,22 @@ The reviewer runs these before giving a verdict. Replace with this project's rea
 
 ## Review loop
 
-Every PR is reviewed by the `reviewer` subagent (.claude/agents/reviewer.md) before it is marked
-ready or merged. A hook (.claude/hooks/review_gate.py) enforces this. It blocks opening a PR
-that isn't a draft. It blocks marking ready or merging until the pushed HEAD commit has a
-passing review. It blocks merges that aren't merge commits of that exact commit, and it blocks
-auto-merge, --admin merges, and merges through gh api. It does not stop direct pushes to main.
+Every code PR is reviewed by the `reviewer` subagent (.claude/agents/reviewer.md) before it is
+marked ready or merged. A hook (.claude/hooks/review_gate.py) enforces this. It blocks opening
+a PR that isn't a draft. It blocks marking ready or merging until the pushed HEAD commit has a
+passing review. Merges are allowed only as merge commits pinned to that reviewed commit,
+through `gh api .../pulls/<n>/merge` (one plain command), `gh pr merge --merge
+--match-head-commit`, or the MCP merge tool. Auto-merge, --admin merges and every other merge
+route (GraphQL, curl, `gh api` calls the hook can't read) are blocked. It does not stop direct
+pushes to main. Its tests: `python3 -m unittest discover -s .claude/hooks -p 'test_*.py'`.
 
-The reviewer never reviews openspec (or similar spec/proposal) documents. The owner reviews
-those manually.
+**OpenSpec PRs.** PRs that only change OpenSpec documents (explorations, proposals, designs,
+specs, tasks) are never reviewed by the reviewer and never marked ready or merged by an agent.
+Open them as drafts and tell the owner; the owner reviews and merges them. Everything else,
+including code PRs that also tick boxes in `openspec/changes/<x>/tasks.md`, is reviewed and
+merged by Claude without waiting for the owner (the reviewer ignores the spec files). The hook
+enforces this: it blocks marking ready or merging when every changed file is under `openspec/`
+(`SPEC_PATHS` in the hook; add other spec folders there).
 
 1. Finish the work, commit, push, and open the PR as a draft.
 2. Run the `reviewer` subagent. Give it the PR number and one line on what the change is for.
@@ -37,8 +45,14 @@ those manually.
    with the choice made, in the PR review body and in the message to the owner.
 6. Wait for CI to be green on the reviewed commit. Don't rely only on GitHub's completion
    notice: check again every 10 to 15 minutes until it's done. Then mark the PR ready and
-   merge it with merge method "merge" and the head pinned to the reviewed commit
-   (`gh pr merge --merge --match-head-commit <sha>`, or the MCP merge tool with expectedHeadSha).
+   merge it with merge method "merge" and the head pinned to the reviewed commit. In a cloud
+   session (only `gh api` REST works there):
+   - mark ready: `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`
+   - merge: `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=merge -f sha=<reviewed sha>`
+
+   Alternatives where they work: `gh pr ready` and `gh pr merge --merge --match-head-commit
+   <sha>`, or the MCP tools (update_pull_request with draft false, merge_pull_request with
+   merge_method merge and expectedHeadSha).
 7. If merging deploys anything, follow that run until it is green before saying anything shipped.
 8. Tell the owner, in plain words, what shipped and any judgment calls taken.
 
